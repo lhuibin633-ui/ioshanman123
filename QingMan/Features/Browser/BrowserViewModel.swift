@@ -40,7 +40,8 @@ public final class BrowserViewModel: ObservableObject {
         recentlyExitedTimestamp = Date()
     }
 
-    public func navigate(to rawInput: String, engine: SearchEngineOption = SettingsStore.shared.settings.searchEngine) {
+    public func navigate(to rawInput: String, engine: SearchEngineOption? = nil) {
+        let activeEngine = engine ?? SettingsStore.shared.settings.searchEngine
         let trimmed = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
@@ -50,7 +51,7 @@ public final class BrowserViewModel: ObservableObject {
         } else if !trimmed.contains(" ") && trimmed.contains(".") {
             finalURLString = "https://\(trimmed)"
         } else {
-            finalURLString = engine.searchURL(for: trimmed)
+            finalURLString = activeEngine.searchURL(for: trimmed)
         }
 
         guard let url = URL(string: finalURLString) else { return }
