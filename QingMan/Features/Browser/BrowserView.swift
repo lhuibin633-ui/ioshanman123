@@ -17,7 +17,7 @@ struct BrowserView: View {
             if viewModel.isLoading && !viewModel.isShowingStartPage {
                 ProgressView(value: viewModel.estimatedProgress)
                     .progressViewStyle(.linear)
-                    .tint(.qmAccent)
+                    .tint(Color.qmAccent)
             }
 
             // 内容区：首页 或 WKWebView

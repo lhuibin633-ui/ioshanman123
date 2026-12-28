@@ -14,6 +14,7 @@ struct ComicReaderContainerView: View {
     @State private var showSettingsSheet = false
     @State private var showOfflineSheet = false
 
+    @MainActor
     init(
         payload: ComicReaderLaunchPayload,
         onExit: @escaping (ComicChapter?) -> Void,
@@ -36,7 +37,7 @@ struct ComicReaderContainerView: View {
                 VStack(spacing: 14) {
                     ProgressView()
                         .scaleEffect(1.2)
-                        .tint(.qmAccent)
+                        .tint(Color.qmAccent)
                     Text("正在提取高清漫画原图…")
                         .font(.subheadline)
                         .foregroundColor(settingsStore.settings.canvasTheme.foregroundColor)
@@ -63,7 +64,7 @@ struct ComicReaderContainerView: View {
                             }
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.qmAccent)
+                        .tint(Color.qmAccent)
 
                         Button("原网页查看") {
                             onOpenSourceURL(payload.chapterURL)

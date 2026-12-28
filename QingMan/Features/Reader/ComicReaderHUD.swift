@@ -98,7 +98,7 @@ struct ComicReaderHUD: View {
                             }
                         }
                     )
-                    .tint(.qmAccent)
+                    .tint(Color.qmAccent)
 
                     Button {
                         Task { await viewModel.goToNextChapter(settings: settingsStore.settings) }
@@ -118,7 +118,7 @@ struct ComicReaderHUD: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                         Slider(value: $settingsStore.settings.autoScrollSpeed, in: 20...240, step: 5)
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
                         Image(systemName: "hare.fill")
                             .font(.caption)
                             .foregroundColor(.secondary)

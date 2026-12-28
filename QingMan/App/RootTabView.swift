@@ -88,7 +88,7 @@ struct RootTabView: View {
             }
             .tag(AppTab.browser)
         }
-        .tint(.qmAccent)
+        .tint(Color.qmAccent)
         .task {
             await bookshelfVM.reload()
             await browserVM.loadStoredData()

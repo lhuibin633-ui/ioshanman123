@@ -32,7 +32,7 @@ struct ComicReaderSettingsSheet: View {
                                 .foregroundColor(.secondary)
                         }
                         Slider(value: $settingsStore.settings.horizontalInsetPercent, in: 0...15, step: 1)
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -43,7 +43,7 @@ struct ComicReaderSettingsSheet: View {
                                 .foregroundColor(.secondary)
                         }
                         Slider(value: $settingsStore.settings.panelSpacing, in: 0...16, step: 2)
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -54,7 +54,7 @@ struct ComicReaderSettingsSheet: View {
                                 .foregroundColor(.secondary)
                         }
                         Slider(value: $settingsStore.settings.brightnessLevel, in: 0.35...1.0, step: 0.05)
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
                     }
                 }
 
@@ -71,7 +71,7 @@ struct ComicReaderSettingsSheet: View {
                                 .foregroundColor(.secondary)
                         }
                         Slider(value: $settingsStore.settings.autoScrollSpeed, in: 20...240, step: 5)
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
                     }
                 }
 

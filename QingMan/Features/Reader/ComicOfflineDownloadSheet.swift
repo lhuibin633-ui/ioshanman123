@@ -26,7 +26,7 @@ struct ComicOfflineDownloadSheet: View {
                                 value: Double(prog.completedChapters),
                                 total: Double(max(1, prog.totalChapters))
                             )
-                            .tint(.qmAccent)
+                            .tint(Color.qmAccent)
 
                             if prog.isRunning && prog.totalImagesInCurrent > 0 {
                                 Text("本话高清原图下载：\(prog.downloadedImages)/\(prog.totalImagesInCurrent) 张")

@@ -112,7 +112,7 @@ struct BookshelfView: View {
     private func activeCacheBanner(_ prog: OfflineCacheProgress) -> some View {
         HStack(spacing: 10) {
             ProgressView()
-                .tint(.qmAccent)
+                .tint(Color.qmAccent)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(prog.comicTitle) · \(prog.statusMessage)")
                     .font(.caption.weight(.semibold))
