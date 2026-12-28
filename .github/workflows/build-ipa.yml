@@ -16,12 +16,12 @@ on:
       runner:
         description: "macOS runner label"
         required: false
-        default: "macos-latest"
+        default: "macos-15-intel"
         type: choice
         options:
+          - macos-15-intel
           - macos-latest
           - macos-15
-          - macos-15-intel
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,7 +33,7 @@ permissions:
 jobs:
   build-and-test:
     name: Test & Build Unsigned IPA
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
 
     steps:
       - name: Checkout repository
@@ -48,13 +48,13 @@ jobs:
       - name: Generate AppIcon if absent
         run: swift scripts/generate-icon.swift
 
-      - name: Install XcodeGen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - name: Install XcodeGen (prebuilt binary)
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
+            rm -rf /tmp/xcodegen_extract
+            unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen_extract
+            (cd /tmp/xcodegen_extract/xcodegen && ./install.sh)
           fi
           xcodegen --version
 
