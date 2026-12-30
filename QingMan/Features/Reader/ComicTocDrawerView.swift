@@ -18,10 +18,10 @@ struct ComicTocDrawerView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if viewModel.isLoadingToc {
+                if viewModel.isLoadingToc && viewModel.tocItems.isEmpty {
                     VStack(spacing: 12) {
                         ProgressView()
-                        Text("正在抓取全本话数目录…")
+                        Text("正在展开并抓取全本话数目录…")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                     }
@@ -39,40 +39,65 @@ struct ComicTocDrawerView: View {
                             .padding(.horizontal, 28)
                     }
                 } else {
-                    List(filteredItems) { item in
-                        let isCurrent = ComicExtractor.isSameURL(item.url, viewModel.currentChapter?.url ?? "")
-                        let key = ComicChapter.normalizeURLKey(item.url) ?? item.url
-                        let isCached = viewModel.cachedChapterURLs.contains(key)
-
-                        Button {
-                            onSelectChapter(item)
-                            dismiss()
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text(item.title)
-                                    .font(.subheadline.weight(isCurrent ? .bold : .regular))
-                                    .foregroundColor(isCurrent ? .qmAccent : .primary)
-                                    .lineLimit(1)
+                    VStack(spacing: 0) {
+                        if viewModel.isLoadingToc {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .scaleEffect(0.8)
+                                Text("正在自动展开/补全更多话数…")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
                                 Spacer()
-                                if isCached {
-                                    Text("已缓存")
-                                        .font(.caption2)
-                                        .foregroundColor(.green)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.green.opacity(0.12))
-                                        .clipShape(Capsule())
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Color(.secondarySystemGroupedBackground))
+                        }
+
+                        ScrollViewReader { proxy in
+                            List(filteredItems) { item in
+                                let isCurrent = ComicExtractor.isSameURL(item.url, viewModel.currentChapter?.url ?? "")
+                                let key = ComicChapter.normalizeURLKey(item.url) ?? item.url
+                                let isCached = viewModel.cachedChapterURLs.contains(key)
+
+                                Button {
+                                    onSelectChapter(item)
+                                    dismiss()
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Text(item.title)
+                                            .font(.subheadline.weight(isCurrent ? .bold : .regular))
+                                            .foregroundColor(isCurrent ? .qmAccent : .primary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if isCached {
+                                            Text("已缓存")
+                                                .font(.caption2)
+                                                .foregroundColor(.green)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.green.opacity(0.12))
+                                                .clipShape(Capsule())
+                                        }
+                                        if isCurrent {
+                                            Image(systemName: "eye.fill")
+                                                .font(.caption)
+                                                .foregroundColor(.qmAccent)
+                                        }
+                                    }
                                 }
-                                if isCurrent {
-                                    Image(systemName: "eye.fill")
-                                        .font(.caption)
-                                        .foregroundColor(.qmAccent)
-                                }
+                                .id(item.id)
+                            }
+                            .listStyle(.plain)
+                            .searchable(text: $searchText, prompt: "搜索话数或章节名")
+                            .onAppear {
+                                scrollToCurrent(proxy: proxy)
+                            }
+                            .onChange(of: viewModel.tocItems.count) { _ in
+                                scrollToCurrent(proxy: proxy)
                             }
                         }
                     }
-                    .listStyle(.plain)
-                    .searchable(text: $searchText, prompt: "搜索话数或章节名")
                 }
             }
             .navigationTitle("目录（共 \(viewModel.tocItems.count) 话）")
@@ -98,10 +123,18 @@ struct ComicTocDrawerView: View {
                 }
             }
             .task {
-                if viewModel.tocItems.isEmpty {
-                    await viewModel.loadTocIfNeeded()
-                }
+                await viewModel.loadTocIfNeeded()
             }
+        }
+    }
+
+    private func scrollToCurrent(proxy: ScrollViewProxy) {
+        guard let curURL = viewModel.currentChapter?.url, !curURL.isEmpty,
+              let target = filteredItems.first(where: { ComicExtractor.isSameURL($0.url, curURL) }) else {
+            return
+        }
+        DispatchQueue.main.async {
+            proxy.scrollTo(target.id, anchor: .center)
         }
     }
 }

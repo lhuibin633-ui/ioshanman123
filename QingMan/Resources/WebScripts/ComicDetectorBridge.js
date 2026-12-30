@@ -260,6 +260,80 @@
     } catch (_) {}
   };
 
+  var TOC_EXPAND_TEXT_RE = /^(展开全部|展開全部|展开更多|展開更多|展开剩余|展開剩餘|显示全部|顯示全部|查看全部|查看全部章[节節]|查看全部[话話]|全部章[节節]|全部[话話]数?|更多章[节節]|加载更多|加載更多|点击加载更多|點擊加載更多|展开目录|展開目錄|全部目录|全部目錄|show\s*more|load\s*more|show\s*all|view\s*all|all\s*chapters|expand\s*all|more\s*chapters|더보기|전체보기|모두보기|もっと見る|すべて表示)(\s*[（(].{0,16}[）)]|\s*\+?\d+|\s*[▼▾↓>»]+)?$/i;
+  var TOC_EXPAND_LOOSE_RE = /(展开全部|展開全部|展开剩余|展開剩餘|展开更多|展開更多|显示全部|顯示全部|加载更多|加載更多|更多章[节節]|全部章[节節]|查看全部|load\s*more|show\s*more|show\s*all|더보기|전체보기)/i;
+  var TOC_EXPAND_CLASS_RE = /(expand|load[-_]?more|show[-_]?more|show[-_]?all|chapter[-_]?more|more[-_]?chapter|all[-_]?chapter|view[-_]?all|unfold|open[-_]?all)/i;
+
+  window.__qmExpandTocPage = function () {
+    var clicked = 0;
+    try {
+      // 1. 尝试取消常见的目录容器高度折叠（CSS max-height / hidden class 折叠）
+      var collapsed = document.querySelectorAll('.chapter-list, .chapters-list, .chapter_list, .episode-list, .detail-list-select, #chapter-list, #chapterlist, #detail-list-select, .listing-chapters_wrap, .version-chap');
+      for (var c = 0; c < collapsed.length; c++) {
+        var box = collapsed[c];
+        if (!box || !box.style) continue;
+        var cs = window.getComputedStyle(box);
+        if (cs && (cs.maxHeight !== 'none' || cs.overflowY === 'hidden')) {
+          box.style.maxHeight = 'none';
+          box.style.height = 'auto';
+          box.style.overflow = 'visible';
+        }
+        var hiddenChildren = box.querySelectorAll('li[style*="display: none"], li[style*="display:none"], li.hide, li.hidden, div.hide, div.hidden');
+        for (var h = 0; h < hiddenChildren.length; h++) {
+          hiddenChildren[h].style.display = '';
+          hiddenChildren[h].classList.remove('hide', 'hidden');
+        }
+      }
+
+      // 2. 自动点击安全的页内「展开全部 / 加载更多」按钮（避免触发跳转到其他 URL）
+      var candidates = document.querySelectorAll('button, a, span, div, li, p');
+      var limit = Math.min(candidates.length, 1200);
+      for (var i = 0; i < limit && clicked < 4; i++) {
+        var el = candidates[i];
+        if (!el || !isVisibleElement(el)) continue;
+        if (el.getAttribute('data-qm-expanded') === '1') continue;
+        if (el.children && el.children.length > 3) continue;
+
+        var tag = (el.tagName || '').toLowerCase();
+        if (tag === 'a') {
+          var href = (el.getAttribute('href') || '').trim().toLowerCase();
+          // 若是真实页面跳转链接，留给原生分页/完整目录抓取处理，不在页内盲点
+          if (href && href !== '#' && href.indexOf('#') !== 0 && href.indexOf('javascript:') !== 0) {
+            continue;
+          }
+        }
+
+        var text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!text || text.length > 32) continue;
+
+        var idCls = ((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '')).trim();
+        var isMatch = TOC_EXPAND_TEXT_RE.test(text)
+          || (text.length <= 18 && TOC_EXPAND_LOOSE_RE.test(text) && (tag === 'button' || tag === 'a' || el.onclick || TOC_EXPAND_CLASS_RE.test(idCls)));
+
+        if (isMatch) {
+          el.setAttribute('data-qm-expanded', '1');
+          try {
+            el.click();
+            clicked++;
+          } catch (_) {}
+        }
+      }
+
+      // 3. 滚动到页面底部触发无限滚动目录加载
+      var docHeight = Math.max(
+        document.body ? document.body.scrollHeight : 0,
+        document.documentElement ? document.documentElement.scrollHeight : 0
+      );
+      window.scrollTo(0, docHeight);
+    } catch (_) {}
+
+    return {
+      clicked: clicked,
+      linkCount: document.querySelectorAll('a[href], option[value]').length,
+      scrollHeight: document.documentElement ? document.documentElement.scrollHeight : 0
+    };
+  };
+
   window.__qmTriggerDetect = function () {
     try {
       if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.qmComicSnapshot) {

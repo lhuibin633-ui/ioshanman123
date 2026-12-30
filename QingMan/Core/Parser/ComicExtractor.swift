@@ -48,8 +48,11 @@ public enum ComicExtractor {
     ]
 
     private static let tocKeywords = [
-        "目录", "目錄", "章节列表", "章節列表", "话数列表", "全部章节", "返回目录",
-        "回目录", "chapters", "episodes", "episode list", "목록", "전체보기", "一覧", "contents",
+        "目录", "目錄", "章节列表", "章節列表", "话数列表", "全部章节", "全部章節",
+        "全部话数", "全部話數", "返回目录", "回目录", "返回详情", "漫画详情", "漫畫詳情",
+        "作品详情", "选集", "選集", "chapters", "chapter list", "all chapters",
+        "episodes", "episode list", "back to manga", "목록", "목차", "회차", "회차목록",
+        "전체보기", "一覧", "contents",
     ]
 
     /// 综合解析漫画章节（当来自浏览器实时快照时，优先使用 liveImages 保留 JS 渲染与高清尺寸信息）
@@ -418,10 +421,29 @@ public enum ComicExtractor {
                 }
             }
             if tocURL.isEmpty {
-                if tocKeywords.contains(where: { text == $0 || (text.count <= 12 && combined.contains($0)) }) {
+                if clsAttr.contains("catalog")
+                    || clsAttr.contains("mulu")
+                    || clsAttr.contains("chapter-list")
+                    || clsAttr.contains("toc")
+                    || tocKeywords.contains(where: { text == $0 || (text.count <= 14 && combined.contains($0)) }) {
                     tocURL = abs
                     continue
                 }
+            }
+        }
+
+        // 3. 若仍未找到目录链接，从面包屑导航中取倒数第二个同站链接（常见结构：首页 > 分类 > 漫画详情页 > 当前话）
+        if tocURL.isEmpty,
+           let crumbs = try? doc.select("nav.breadcrumb a[href], .breadcrumb a[href], .crumb a[href], .crumbs a[href], .position a[href]").array(),
+           crumbs.count >= 2 {
+            for a in crumbs.reversed() {
+                guard let href = try? a.attr("href"),
+                      let abs = resolveURL(href, baseURL: baseURL),
+                      !isSameURL(abs, baseURL),
+                      let parsed = URL(string: abs),
+                      parsed.path != "/" && !parsed.path.isEmpty else { continue }
+                tocURL = abs
+                break
             }
         }
 

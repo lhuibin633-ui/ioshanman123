@@ -15,10 +15,15 @@ public struct RenderedComicPage: Sendable {
 public final class HiddenComicWebFetcher: NSObject {
     public static let shared = HiddenComicWebFetcher()
 
+    private enum FetchMode {
+        case chapterImages(minImageCount: Int)
+        case tocExpand
+    }
+
     private struct QueuedRequest {
         let url: URL
         let timeout: TimeInterval
-        let minImageCount: Int
+        let mode: FetchMode
         let continuation: CheckedContinuation<RenderedComicPage, Error>
     }
 
@@ -64,7 +69,23 @@ public final class HiddenComicWebFetcher: NSObject {
             queue.append(QueuedRequest(
                 url: url,
                 timeout: timeout,
-                minImageCount: minImageCount,
+                mode: .chapterImages(minImageCount: minImageCount),
+                continuation: continuation
+            ))
+            processNextIfIdle()
+        }
+    }
+
+    /// 专门用于目录页的离屏渲染抓取：自动展开 CSS 折叠、点击「展开全部/加载更多」按钮并触发无限滚动
+    public func fetchRenderedTocPage(
+        url: URL,
+        timeout: TimeInterval = 18
+    ) async throws -> RenderedComicPage {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.append(QueuedRequest(
+                url: url,
+                timeout: timeout,
+                mode: .tocExpand,
                 continuation: continuation
             ))
             processNextIfIdle()
@@ -94,11 +115,63 @@ public final class HiddenComicWebFetcher: NSObject {
         wv.load(request)
     }
 
-    private func startImageStabilizationPolling() {
+    private func startPostLoadPolling() {
+        guard let req = activeRequest else { return }
+        switch req.mode {
+        case .chapterImages(let targetCount):
+            startImageStabilizationPolling(targetCount: targetCount)
+        case .tocExpand:
+            startTocExpansionPolling()
+        }
+    }
+
+    private func startTocExpansionPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             guard let self else { return }
-            let targetCount = self.activeRequest?.minImageCount ?? 3
+            var previousLinkCount = -1
+            var stableTicks = 0
+
+            for attempt in 0..<8 {
+                let waitMs: UInt64 = attempt == 0 ? 550 : 650
+                try? await Task.sleep(nanoseconds: waitMs * 1_000_000)
+                guard !Task.isCancelled, let wv = self.webView else { return }
+
+                let expandRes = try? await wv.evaluateJavaScript(
+                    "window.__qmExpandTocPage ? window.__qmExpandTocPage() : { clicked: 0, linkCount: document.querySelectorAll('a[href], option[value]').length };"
+                ) as? [String: Any]
+                let clicked = (expandRes?["clicked"] as? NSNumber)?.intValue ?? 0
+                let linkCount = (expandRes?["linkCount"] as? NSNumber)?.intValue ?? 0
+
+                if clicked > 0 {
+                    stableTicks = 0
+                    previousLinkCount = linkCount
+                    continue
+                }
+
+                if linkCount > previousLinkCount {
+                    stableTicks = 0
+                    previousLinkCount = linkCount
+                } else {
+                    stableTicks += 1
+                }
+
+                // 连续两次无新增链接且无新展开按钮，认为目录已完整展开
+                if (stableTicks >= 2 && attempt >= 2) || attempt == 7 {
+                    if let snap = await self.readSnapshot(from: wv) {
+                        self.finishActive(with: .success(snap))
+                        return
+                    }
+                }
+            }
+            await self.captureNowOrFail(errorOnEmpty: ComicFetchError.timeout)
+        }
+    }
+
+    private func startImageStabilizationPolling(targetCount: Int) {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            guard let self else { return }
             var previousCount = 0
             var stableTicks = 0
 
@@ -214,7 +287,7 @@ public final class HiddenComicWebFetcher: NSObject {
 extension HiddenComicWebFetcher: WKNavigationDelegate {
     nonisolated public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Task { @MainActor [weak self] in
-            self?.startImageStabilizationPolling()
+            self?.startPostLoadPolling()
         }
     }
 

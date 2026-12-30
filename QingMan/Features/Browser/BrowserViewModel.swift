@@ -27,6 +27,8 @@ public final class BrowserViewModel: ObservableObject {
     private var detectTask: Task<Void, Never>?
     private var recentlyExitedURLKey: String?
     private var recentlyExitedTimestamp: Date = .distantPast
+    private var lastBrowsedTocURL: String?
+    private var lastBrowsedTocHost: String?
 
     public init() {}
 
@@ -148,21 +150,66 @@ public final class BrowserViewModel: ObservableObject {
         let blocked = SettingsStore.shared.settings.customBlockedImagePatterns
 
         Task.detached(priority: .userInitiated) {
-            let chapter = ComicExtractor.extractChapter(
+            let extracted = ComicExtractor.extractChapter(
                 fromHTML: html,
                 url: url,
                 liveImages: liveImages,
                 ogImage: ogImage,
                 customBlockedPatterns: blocked
             )
+
+            // 若当前页并非漫画章节页（而是漫画详情/目录页），顺手捕获该页完整目录供阅读器秒开
+            var capturedTocItems: [ComicTocItem] = []
+            if extracted == nil || (extracted?.pages.count ?? 0) < 3 {
+                capturedTocItems = ComicTocExtractor.extractToc(fromHTML: html, baseURL: url)
+            }
+
             await MainActor.run { [weak self] in
                 guard let self else { return }
-                guard let chapter, chapter.pages.count >= 3 else {
+                guard let rawChapter = extracted, rawChapter.pages.count >= 3 else {
+                    if capturedTocItems.count >= 5 {
+                        self.lastBrowsedTocURL = url
+                        self.lastBrowsedTocHost = URL(string: url)?.host?.lowercased()
+                        Task {
+                            let existing = await DatabaseManager.shared.fetchToc(tocURL: url) ?? []
+                            if capturedTocItems.count > existing.count {
+                                await DatabaseManager.shared.saveToc(tocURL: url, items: capturedTocItems)
+                            }
+                        }
+                    }
                     if self.detectedChapter == nil {
                         self.showComicBanner = false
                     }
                     return
                 }
+
+                // 若章节页本身未解析出目录链接，自动回填刚刚在同站浏览过的漫画详情/目录页地址
+                let host = URL(string: rawChapter.url)?.host?.lowercased() ?? ""
+                let resolvedTocURL: String
+                if !rawChapter.tocURL.isEmpty {
+                    resolvedTocURL = rawChapter.tocURL
+                } else if let prevToc = self.lastBrowsedTocURL,
+                          let prevHost = self.lastBrowsedTocHost,
+                          !prevHost.isEmpty,
+                          prevHost == host {
+                    resolvedTocURL = prevToc
+                } else {
+                    resolvedTocURL = ""
+                }
+
+                let chapter = resolvedTocURL == rawChapter.tocURL
+                    ? rawChapter
+                    : ComicChapter(
+                        url: rawChapter.url,
+                        title: rawChapter.title,
+                        comicTitle: rawChapter.comicTitle,
+                        coverURL: rawChapter.coverURL,
+                        pages: rawChapter.pages,
+                        prevURL: rawChapter.prevURL,
+                        nextURL: rawChapter.nextURL,
+                        tocURL: resolvedTocURL,
+                        isLocalImport: rawChapter.isLocalImport
+                    )
 
                 // 若刚识别到更多图片则刷新
                 if let existing = self.detectedChapter,
@@ -174,7 +221,6 @@ public final class BrowserViewModel: ObservableObject {
                 self.detectedChapter = chapter
                 self.showComicBanner = true
 
-                let host = URL(string: chapter.url)?.host?.lowercased() ?? ""
                 Task {
                     let isAuto = await DatabaseManager.shared.isAutoEnterEnabled(host: host)
                     self.autoEnterThisHost = isAuto

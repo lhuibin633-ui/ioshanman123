@@ -237,17 +237,36 @@ public final class ComicReaderViewModel: ObservableObject {
 
     public func loadTocIfNeeded(forceRefresh: Bool = false) async {
         let tocURL = currentChapter?.tocURL.isEmpty == false ? currentChapter!.tocURL : fallbackTocURL
-        guard !tocURL.isEmpty else { return }
+        let currentURL = currentChapter?.url ?? ""
+        guard !tocURL.isEmpty || !currentURL.isEmpty else { return }
 
-        if !forceRefresh, let cached = await DatabaseManager.shared.fetchToc(tocURL: tocURL), !cached.isEmpty {
+        var cachedItems: [ComicTocItem] = []
+        if !forceRefresh, !tocURL.isEmpty,
+           let cached = await DatabaseManager.shared.fetchToc(tocURL: tocURL),
+           !cached.isEmpty {
+            cachedItems = cached
             tocItems = cached
-            return
+
+            // 若缓存目录已包含当前阅读话且话数足够完整（>= 30），直接秒开；否则继续后台补全展开
+            let containsCurrent = currentURL.isEmpty
+                || cached.contains(where: { ComicExtractor.isSameURL($0.url, currentURL) })
+            if containsCurrent && cached.count >= 30 {
+                return
+            }
         }
 
         isLoadingToc = true
-        if let fetched = try? await ComicPageFetcher.shared.fetchToc(urlString: tocURL), !fetched.isEmpty {
-            tocItems = fetched
-            await DatabaseManager.shared.saveToc(tocURL: tocURL, items: fetched)
+        if let fetched = try? await ComicPageFetcher.shared.fetchToc(
+            urlString: tocURL,
+            currentChapterURL: currentURL.isEmpty ? nil : currentURL
+        ), !fetched.isEmpty {
+            let finalItems = forceRefresh
+                ? fetched
+                : ComicTocExtractor.mergeBestCandidates(cachedItems, fetched)
+            tocItems = finalItems
+            if !tocURL.isEmpty {
+                await DatabaseManager.shared.saveToc(tocURL: tocURL, items: finalItems)
+            }
         }
         isLoadingToc = false
     }
