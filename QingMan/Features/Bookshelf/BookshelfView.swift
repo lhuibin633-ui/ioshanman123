@@ -14,9 +14,9 @@ struct BookshelfView: View {
     @State private var diskCacheLabel = ""
 
     private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14, alignment: .top),
+        GridItem(.flexible(), spacing: 14, alignment: .top),
+        GridItem(.flexible(), spacing: 14, alignment: .top),
     ]
 
     var body: some View {
@@ -141,9 +141,13 @@ struct BookshelfView: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .topLeading) {
-                    ComicAsyncThumbView(urlString: comic.coverURL, referer: comic.coverReferer)
-                        .aspectRatio(0.72, contentMode: .fill)
+                    Color.clear
+                        .aspectRatio(0.72, contentMode: .fit)
+                        .overlay {
+                            ComicAsyncThumbView(urlString: comic.coverURL, referer: comic.coverReferer)
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .shadow(color: .black.opacity(0.14), radius: 5, y: 2)
 
                     HStack(spacing: 4) {
@@ -187,6 +191,7 @@ struct BookshelfView: View {
                     .foregroundColor(.secondary)
                     .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .buttonStyle(.plain)
         .contextMenu {

@@ -9,16 +9,24 @@ struct ComicAsyncThumbView: View {
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0x26243B), Color(hex: 0x161724)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        LinearGradient(
+            colors: [Color(hex: 0x26243B), Color(hex: 0x161724)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .overlay {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
+                GeometryReader { geo in
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(
+                            width: geo.size.width,
+                            height: geo.size.height,
+                            alignment: image.size.height > image.size.width * 2.0 ? .top : .center
+                        )
+                        .clipped()
+                }
             } else {
                 Image(systemName: "photo.artframe")
                     .font(.title3)
@@ -26,6 +34,7 @@ struct ComicAsyncThumbView: View {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
         .task(id: urlString) {
             guard !urlString.isEmpty else { return }
             image = await ComicImageLoader.shared.loadImage(urlString: urlString, referer: referer)

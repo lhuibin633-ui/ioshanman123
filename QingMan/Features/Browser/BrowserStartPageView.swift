@@ -111,6 +111,7 @@ struct BrowserStartPageView: View {
                             )
                             .frame(width: 48, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("继续看漫")
